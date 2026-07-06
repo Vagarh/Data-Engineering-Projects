@@ -43,11 +43,19 @@ def init_connection():
     engine = create_engine(f'postgresql://{db_user}:{db_pass}@{db_host}:{db_port}/{db_name}')
     return engine
 
-try:
-    engine = init_connection()
-    # Cargamos datos de la base de datos
+# ⚡ Bolt Optimization: Cache the expensive database query
+# Without caching, Streamlit re-runs the entire script on every widget interaction (like changing filters),
+# causing a new database query each time. Caching it reduces DB load and makes the UI incredibly fast.
+@st.cache_data(ttl=3600)
+def load_data():
+    engine_temp = init_connection()
     query = "SELECT * FROM public.accidentes_transito"
-    df = pd.read_sql(query, engine)
+    # Read data from DB and return the dataframe
+    return pd.read_sql(query, engine_temp)
+
+try:
+    # Cargamos datos de la base de datos de forma cacheada
+    df = load_data()
     
     if df.empty:
         st.warning("⚠️ La base de datos está activa, pero no tiene registros aún. Esto es normal en el primer inicio. ¡Ejecuta el pipeline (DAG) en la UI de Airflow primero!")
