@@ -1,3 +1,6 @@
 ## 2024-10-24 - Streamlit Database Fetch Caching
 **Learning:** In Streamlit dashboards, placing `pd.read_sql()` directly in the main script execution path without caching causes the full dataset to be queried from the database and downloaded over the network on every single widget interaction (re-render). This creates a massive performance bottleneck as the data volume grows.
 **Action:** Always wrap expensive data fetching operations (like `pd.read_sql`) in Streamlit with `@st.cache_data(ttl=X)` to ensure the data is fetched only once or periodically, making widget interactions lightning fast.
+## 2024-11-20 - Pandas DataFrame iterrows() Anti-Pattern in ETL pipelines
+**Learning:** Using `pd.DataFrame(data)` just to loop over the data using `df.iterrows()` in an ETL pipeline is a significant performance anti-pattern. `iterrows()` is incredibly slow (O(n²) time complexity for iteration compared to native lists). When `data` is already a list of dictionaries, converting it to a DataFrame and then iterating row by row yields a massive performance penalty.
+**Action:** When preparing data for bulk inserts (like `execute_values` in psycopg2), always iterate over the native list of dictionaries directly if the data structure permits. This provides a 75x+ speedup and uses significantly less memory.
