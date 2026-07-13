@@ -87,8 +87,6 @@ def load_data(**kwargs):
         print("No hay datos para cargar.")
         return
 
-    df = pd.DataFrame(data)
-    
     # La conexión a BBDD que configuramos en docker compose
     # Opcional: configurar Connection Id en la UI de Airflow, usamos 'dw_postgres'
     pg_hook = PostgresHook(postgres_conn_id='dw_postgres')
@@ -103,7 +101,10 @@ def load_data(**kwargs):
     
     # Preparar records para execute_values
     rows = []
-    for _, row in df.iterrows():
+    # ⚡ Bolt: Iterate over raw dictionaries instead of a DataFrame.
+    # Converting 'data' (a list of dicts) to a DataFrame and using df.iterrows()
+    # is slow and adds memory overhead. Direct dictionary iteration is faster.
+    for row in data:
         # Usamos .get() con valores default en caso de que alguna columna falte
         rows.append((
             row.get('fecha_accidente'),
