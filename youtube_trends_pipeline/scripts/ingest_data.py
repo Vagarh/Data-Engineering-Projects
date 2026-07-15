@@ -25,6 +25,7 @@ LOCAL_CSV_FILE = "/opt/airflow/scripts/USvideos.csv"
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
 def ingest_data_to_minio() -> None:
     """Upload the local CSV file to the configured MinIO bucket."""
 
@@ -37,11 +38,12 @@ def ingest_data_to_minio() -> None:
     # Ensure the local CSV file exists (for testing purposes)
     if not os.path.exists(LOCAL_CSV_FILE):
         logger.error(
-            "Local CSV file not found at %s. Creating a dummy CSV for demonstration.",
+            "Local CSV not found at %s. Creating dummy CSV for demonstration.",
             LOCAL_CSV_FILE,
         )
         # For a real pipeline, you'd add logic to download from Kaggle here.
-        # For now, we'll create a dummy file if it doesn't exist for demonstration.
+        # For now, we'll create a dummy file if it doesn't exist for
+        # demonstration.
         dummy_data = {
             'video_id': ['abc', 'def'],
             'trending_date': ['17.14.09', '17.14.09'],
@@ -63,7 +65,6 @@ def ingest_data_to_minio() -> None:
         pd.DataFrame(dummy_data).to_csv(LOCAL_CSV_FILE, index=False)
         logger.info("Dummy CSV created at %s", LOCAL_CSV_FILE)
 
-
     # Initialize S3 filesystem
     fs = s3fs.S3FileSystem(
         client_kwargs={
@@ -71,20 +72,26 @@ def ingest_data_to_minio() -> None:
             'aws_access_key_id': MINIO_ACCESS_KEY,
             'aws_secret_access_key': MINIO_SECRET_KEY,
         },
-        anon=False # Set to False for authenticated access
+        anon=False  # Set to False for authenticated access
     )
 
     # Define the path in MinIO
     minio_path = f"{MINIO_BUCKET}/USvideos.csv"
 
     try:
-        # Read the local CSV file
-        df = pd.read_csv(LOCAL_CSV_FILE)
-        logger.info("Successfully read %d rows from %s", len(df), LOCAL_CSV_FILE)
+        # ⚡ Bolt Optimization: Use direct file upload instead of Pandas
+        # Pandas loads the whole file into memory, which causes massive
+        # overhead for simple transfers. fs.put() streams the file
+        # directly, saving memory and processing time.
+        file_size = os.path.getsize(LOCAL_CSV_FILE)
+        logger.info(
+            "Ready to upload %d bytes from %s",
+            file_size,
+            LOCAL_CSV_FILE)
 
-        # Write the DataFrame to MinIO
-        with fs.open(minio_path, "wb") as f:
-            df.to_csv(f, index=False)
+        # Write the file directly to MinIO
+        fs.put(LOCAL_CSV_FILE, minio_path)
+
         logger.info(
             "Successfully uploaded %s to MinIO at s3://%s",
             LOCAL_CSV_FILE,
@@ -93,6 +100,7 @@ def ingest_data_to_minio() -> None:
 
     except Exception:  # pragma: no cover - generic catch for pipeline reliability
         logger.exception("Error during data ingestion")
+
 
 if __name__ == "__main__":
     ingest_data_to_minio()
