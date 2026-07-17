@@ -87,7 +87,8 @@ def load_data(**kwargs):
         print("No hay datos para cargar.")
         return
 
-    df = pd.DataFrame(data)
+    # ⚡ Bolt: Removed df = pd.DataFrame(data) to iterate directly over the list of dicts.
+    # iterrows() is very slow. Iterating over the list of dicts directly is much faster.
     
     # La conexión a BBDD que configuramos en docker compose
     # Opcional: configurar Connection Id en la UI de Airflow, usamos 'dw_postgres'
@@ -103,7 +104,7 @@ def load_data(**kwargs):
     
     # Preparar records para execute_values
     rows = []
-    for _, row in df.iterrows():
+    for row in data:
         # Usamos .get() con valores default en caso de que alguna columna falte
         rows.append((
             row.get('fecha_accidente'),
